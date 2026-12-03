@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      // Eski sürümlerden kalan service worker'ları ve önbellekleri, sayfa açılır açılmaz temizler.
+      // Aktif bir worker bulunursa sayfa sessionStorage bayrağıyla yalnızca bir kez yenilenir.
+      (function () {
+        if (!('serviceWorker' in navigator)) return;
+        var hadController = !!navigator.serviceWorker.controller;
+        var reloadKey = 'sw-cleanup-reloaded';
+        var alreadyReloaded = false;
+        try { alreadyReloaded = sessionStorage.getItem(reloadKey) === '1'; } catch (e) {}
+
+        var workerCleanup = navigator.serviceWorker.getRegistrations()
+          .then(function (regs) {
+            var found = false;
+            return Promise.all(regs.map(function (reg) {
+              found = true;
+              return reg.unregister();
+            })).then(function () { return found; });
+          })
+          .catch(function () { return false; });
+
+        var cacheCleanup = (window.caches && window.caches.keys)
+          ? window.caches.keys()
+              .then(function (keys) {
+                return Promise.all(keys.map(function (key) { return window.caches.delete(key); }));
+              })
+              .catch(function () {})
+          : Promise.resolve();
+
+        Promise.all([workerCleanup, cacheCleanup]).then(function (results) {
+          var foundWorker = results[0];
+          if ((foundWorker || hadController) && !alreadyReloaded) {
+            try { sessionStorage.setItem(reloadKey, '1'); } catch (e) {}
+            var url = new URL(window.location.href);
+            url.searchParams.set('sw-repair', String(Date.now()));
+            window.location.replace(url.href);
+          } else {
+            try { sessionStorage.removeItem(reloadKey); } catch (e) {}
+          }
+        });
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#2563eb" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="SanaMessut" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet" />
+    <title>SanaMessut</title>
+    <meta property="og:image" content="https://bolt.new/static/og_default.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://bolt.new/static/og_default.png" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
